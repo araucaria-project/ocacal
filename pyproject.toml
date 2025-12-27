@@ -1,0 +1,39 @@
+[project]
+name = "ocacal"
+version = "1.0.0"
+description = "Object-oriented astronomy calculator with CLI"
+readme = "README.md"
+authors = [ { name = "Mikołaj Kałuszyński" }, { name = "GEMINI 3" }, { name = "Araucaria Project" } ]
+requires-python = ">=3.10"
+license = { text = "LGPL-3.0-or-later" }
+classifiers = [
+    "License :: OSI Approved :: GNU Lesser General Public License v3 or later (LGPLv3+)",
+]
+
+dependencies = [
+    "astropy>=6.0",
+    "astroplan>=0.10",
+    "numpy",
+    "scipy",
+    "rich",
+    "humanize>=4.13.0",
+    "pyaraucaria>=2.11.0",
+]
+
+# To tworzy komendę 'ocacal' w systemie/venv
+[project.scripts]
+ocacal = "ocacal:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# Kluczowe dla Flat Layout (jeden plik w roocie)
+# Mówimy builderowi wprost: to ten plik jest biblioteką
+[tool.hatch.build.targets.wheel]
+packages = ["ocacal.py"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+]
