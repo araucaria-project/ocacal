@@ -18,6 +18,7 @@ dependencies = [
     "rich",
     "humanize>=4.13.0",
     "pyaraucaria>=2.11.0",
+    "python-dateutil>=2.9.0.post0",
 ]
 
 # To tworzy komendę 'ocacal' w systemie/venv

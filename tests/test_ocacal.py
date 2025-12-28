@@ -1,9 +1,7 @@
 import pytest
-import numpy as np
 from astropy.time import Time
 from astropy.coordinates import EarthLocation
 import astropy.units as u
-from datetime import datetime, timedelta
 
 # Import the library classes
 # Note: Since ocacal.py is in the root, pytest handles the path,
@@ -26,9 +24,16 @@ def now():
     """Returns a fixed time for reproducible tests."""
     return Time("2024-05-20 12:00:00", scale='utc')
 
+# ==========================================
+# Utility Functions
+# ==========================================
+
+def isclose(a, b, atol=1e-6):
+    """Helper to compare floating point values."""
+    return abs(a - b) < atol
 
 # ==========================================
-# Tests
+# Tests (Existing)
 # ==========================================
 
 def test_sun_ephemeris_structure(location, now):
@@ -89,8 +94,8 @@ def test_single_star_coords(location, now):
 
     # RA/Dec should be effectively constant (ignoring minor precession differences if strictly J2000 vs current)
     # We check if they are close to input
-    assert np.isclose(item['ra'], ra, atol=0.01)
-    assert np.isclose(item['dec'], dec, atol=0.01)
+    assert isclose(item['ra'], ra, atol=0.01)
+    assert isclose(item['dec'], dec, atol=0.01)
     assert item['body'] == "Sirius"
 
 
@@ -113,7 +118,7 @@ def test_multiple_stars_vectorization(location, now):
 
     # Check values
     assert results['StarA'][0]['body'] == 'StarA'
-    assert np.isclose(results['StarA'][0]['ra'], 100.0)
+    assert isclose(results['StarA'][0]['ra'], 100.0)
 
 
 def test_events_empty_for_impossible_altitude(location):
@@ -145,3 +150,62 @@ def test_interpolation_accuracy(location):
         # The 'actual_alt' in the event dict comes from an exact recalculation
         assert abs(first_event['actual_alt']) < 0.01
         assert abs(first_event['actual_alt'] - first_event['target_alt']) < 0.01
+
+
+# ==========================================
+# New Tests for Pyaraucaria Integration
+# ==========================================
+
+def test_pyaraucaria_dependency_exists():
+    """Sanity check: ensure pyaraucaria functions are importable and working."""
+    from pyaraucaria.coordinates import ra_to_decimal, dec_to_decimal
+    # Simple check: 12h = 180 degrees
+    assert ra_to_decimal("12:00:00") == 180.0
+    assert dec_to_decimal("00:00:00") == 0.0
+
+
+def test_star_sexagesimal_colon(location):
+    """
+    Test initializing Star with 'HH:MM:SS' strings.
+    Using Sirius as example: ~ 06h 45m 09s, -16d 42m 58s.
+    Expected degrees approx: 101.287, -16.716
+    """
+    # Note: Exact values depend on epoch, but we check if string parsing works mathematically.
+    # 06:45:09 = 6.7525 hours * 15 = 101.2875 deg
+    # -16:42:58 = -(16 + 42/60 + 58/3600) = -16.7161 deg
+
+    star = Star(location, ra="06:45:09", dec="-16:42:58", name="Sirius_Str")
+
+    assert isclose(star.coord.ra.deg, 101.2875, atol=0.001)
+    assert isclose(star.coord.dec.deg, -16.7161, atol=0.001)
+
+
+def test_star_sexagesimal_space(location):
+    """
+    Test initializing Star with space-separated strings 'HH MM SS'.
+    This validates pyaraucaria's robust parsing capabilities.
+    """
+    # Vega: 18 36 56 | +38 47 01
+    # 18.61555 h * 15 = 279.2333 deg
+    # 38.7836 deg
+
+    star = Star(location, ra="18 36 56", dec="+38 47 01", name="Vega_Space")
+
+    assert isclose(star.coord.ra.deg, 279.2333, atol=0.001)
+    assert isclose(star.coord.dec.deg, 38.7836, atol=0.001)
+
+
+def test_star_mixed_input_types(location):
+    """
+    Ensure Star class can handle both floats (legacy/API) and strings transparently.
+    """
+    # Case 1: Floats
+    s_float = Star(location, ra=180.0, dec=0.0)
+    assert s_float.coord.ra.deg == 180.0
+
+    # Case 2: Strings (12h = 180deg)
+    s_str = Star(location, ra="12:00:00", dec="00:00:00")
+    assert s_str.coord.ra.deg == 180.0
+
+    # They should be identical
+    assert isclose(s_float.coord.ra.deg, s_str.coord.ra.deg)
